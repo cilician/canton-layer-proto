@@ -1,0 +1,74 @@
+# HTTPS ingress for canton-defi-infra
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: canton-defi-infra-ingress
+  namespace: canton-defi-infra
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # Uncomment when domain is configured with cert-manager:
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  # Uncomment TLS block when domain is ready:
+  # tls:
+  #   - hosts:
+  #       - your-domain.com
+  #     secretName: canton-defi-infra-tls
+  rules:
+    - host: canton-defi-infra.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: canton-defi-infra-service
+                port:
+                  number: 80
+---
+# HTTP to HTTPS redirect middleware (for use when proper TLS cert is available)
+apiVersion: traefik.containo.us/v1alpha1
+kind: Middleware
+metadata:
+  name: https-redirect
+  namespace: canton-defi-infra
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+# Catch-all HTTP serving (any host/IP on port 80)
+# Serves content directly over HTTP for IP-based access
+apiVersion: traefik.containo.us/v1alpha1
+kind: IngressRoute
+metadata:
+  name: canton-defi-infra-http
+  namespace: canton-defi-infra
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: "PathPrefix(`/`)"
+      kind: Rule
+      services:
+        - name: canton-defi-infra-service
+          port: 80
+---
+# Catch-all HTTPS serving (any host/IP on port 443)
+apiVersion: traefik.containo.us/v1alpha1
+kind: IngressRoute
+metadata:
+  name: canton-defi-infra-https-ips
+  namespace: canton-defi-infra
+spec:
+  entryPoints:
+    - websecure
+  tls: {}
+  routes:
+    - match: "PathPrefix(`/`)"
+      kind: Rule
+      services:
+        - name: canton-defi-infra-service
+          port: 80

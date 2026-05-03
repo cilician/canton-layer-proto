@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: canton-defi-infra
+  labels:
+    name: canton-defi-infra
+    app: canton-defi-infra
